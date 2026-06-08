@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}МирИгрушек{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='images/icon.ico') }}" type="image/x-icon">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar__logo" href="{{ url_for('products') }}">
+        <img src="{{ url_for('static', filename='images/icon.png') }}" alt="Логотип">
+        <span class="navbar__logo-text">ООО «МирИгрушек»</span>
+    </a>
+
+    <div class="navbar__right">
+        <div class="navbar__nav">
+            <a href="{{ url_for('products') }}" class="btn btn-secondary">Товары</a>
+            {% if current_user.is_authenticated and current_user.can_view_orders() %}
+                <a href="{{ url_for('orders') }}" class="btn btn-secondary">Заказы</a>
+            {% endif %}
+        </div>
+
+        {% if current_user.is_authenticated %}
+            <span class="navbar__user">{{ current_user.full_name }} ({{ current_user.role }})</span>
+            <a href="{{ url_for('logout') }}" class="btn btn-secondary">Выйти</a>
+        {% else %}
+            <span class="navbar__user">Гость</span>
+            <a href="{{ url_for('login') }}" class="btn btn-primary">Войти</a>
+        {% endif %}
+    </div>
+</nav>
+
+<div class="alerts">
+    {% for cat, msg in get_flashed_messages(with_categories=true) %}
+        <div class="alert alert-{{ cat }}" onclick="this.remove()">{{ msg }}</div>
+    {% endfor %}
+</div>
+
+<main class="main-content">
+    {% block content %}{% endblock %}
+</main>
+
+<div class="modal-overlay" id="deleteModal">
+    <div class="modal-box">
+        <h3>⚠️ Подтверждение удаления</h3>
+        <p id="deleteModalText">Вы уверены, что хотите удалить этот элемент? Операция необратима.</p>
+        <div class="modal-box__actions">
+            <button class="btn btn-secondary" onclick="closeDeleteModal()">Отмена</button>
+            <form id="deleteForm" method="POST">
+                <button type="submit" class="btn btn-danger">Удалить</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+
+<script>
+    setTimeout(() => {
+        document.querySelectorAll('.alert').forEach(el => el.remove());
+    }, 4000);
+</script>
+</body>
+</html>

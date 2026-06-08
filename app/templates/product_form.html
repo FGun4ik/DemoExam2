@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} — МирИгрушек{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+    <a href="{{ url_for('products') }}" class="btn btn-secondary">← Назад</a>
+    <h1 class="page-title" style="margin:0;">{{ title }}</h1>
+</div>
+
+<div class="form-card">
+    <form method="POST" enctype="multipart/form-data" id="productForm">
+
+        {% if product %}
+            <div class="form-group">
+                <label>ID товара</label>
+                <input class="form-control" type="text" value="{{ product.id }}" readonly
+                       style="background:#f5f5f5; cursor:not-allowed;">
+            </div>
+        {% else %}
+            <div class="form-group">
+                <label>ID товара (присваивается автоматически: {{ next_id }})</label>
+            </div>
+        {% endif %}
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="article">Артикул *</label>
+                <input class="form-control" type="text" id="article" name="article"
+                       value="{{ product.article if product else '' }}"
+                       required maxlength="20" placeholder="Например: PMEZMH">
+            </div>
+
+            <div class="form-group">
+                <label for="name">Наименование товара *</label>
+                <input class="form-control" type="text" id="name" name="name"
+                       value="{{ product.name if product else '' }}"
+                       required placeholder="Введите наименование">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="category_id">Категория *</label>
+                <select class="form-control" id="category_id" name="category_id" required>
+                    <option value="">— выберите категорию —</option>
+                    {% for c in categories %}
+                        <option value="{{ c.id }}"
+                            {% if product and product.category_id == c.id %}selected{% endif %}>
+                            {{ c.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="manufacturer">Производитель</label>
+                <input class="form-control" type="text" id="manufacturer" name="manufacturer"
+                       value="{{ product.manufacturer_name if product else '' }}"
+                       placeholder="Название производителя">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="supplier_id">Поставщик</label>
+                <select class="form-control" id="supplier_id" name="supplier_id">
+                    <option value="">— выберите поставщика —</option>
+                    {% for s in suppliers %}
+                        <option value="{{ s.id }}"
+                            {% if product and product.supplier_id == s.id %}selected{% endif %}>
+                            {{ s.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="unit">Единица измерения</label>
+                <input class="form-control" type="text" id="unit" name="unit"
+                       value="{{ product.unit if product else 'шт.' }}"
+                       placeholder="шт., кг., л. ...">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="price">Цена (₽) *</label>
+                <input class="form-control" type="number" id="price" name="price"
+                       value="{{ product.price if product else '' }}"
+                       min="0" step="0.01" required placeholder="0.00">
+                <small style="color:#888;">Не может быть отрицательной</small>
+            </div>
+
+            <div class="form-group">
+                <label for="discount">Скидка (%)</label>
+                <input class="form-control" type="number" id="discount" name="discount"
+                       value="{{ product.discount if product else '0' }}"
+                       min="0" max="100" step="0.1" placeholder="0">
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="quantity">Количество на складе *</label>
+                <input class="form-control" type="number" id="quantity" name="quantity"
+                       value="{{ product.quantity if product else '' }}"
+                       min="0" required placeholder="0">
+                <small style="color:#888;">Не может быть отрицательным</small>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="description">Описание</label>
+            <textarea class="form-control" id="description" name="description"
+                      rows="4" placeholder="Описание товара...">{{ product.description if product else '' }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Фото товара</label>
+            <div class="product-preview-wrap">
+                {% if product and product.image %}
+                    <img id="imgPreview"
+                         src="{{ url_for('uploaded_file', filename=product.image) }}"
+                         onerror="this.src='{{ url_for('static', filename='images/' + product.image) }}'"
+                         alt="Текущее фото">
+                {% else %}
+                    <img id="imgPreview"
+                         src="{{ url_for('static', filename='images/picture.png') }}"
+                         alt="Нет фото">
+                {% endif %}
+                <small style="color:#888;">Размер будет автоматически изменён до 300×200 пикселей</small>
+            </div>
+            <input class="form-control" type="file" id="imageInput" name="image"
+                   accept=".png,.jpg,.jpeg,.gif,.webp"
+                   onchange="previewImage(this)">
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:8px;">
+            <button type="submit" class="btn btn-primary">
+                {% if product %}Сохранить изменения{% else %}Добавить товар{% endif %}
+            </button>
+            <a href="{{ url_for('products') }}" class="btn btn-secondary">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function previewImage(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('imgPreview').src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    document.getElementById('productForm').addEventListener('submit', function(e) {
+        const price = parseFloat(document.getElementById('price').value);
+        const qty   = parseInt(document.getElementById('quantity').value);
+        const name  = document.getElementById('name').value.trim();
+
+        if (!name) {
+            e.preventDefault();
+            alert('Ошибка: Наименование товара обязательно для заполнения.');
+            return;
+        }
+        if (isNaN(price) || price < 0) {
+            e.preventDefault();
+            alert('Ошибка: Цена должна быть неотрицательным числом.');
+            return;
+        }
+        if (isNaN(qty) || qty < 0) {
+            e.preventDefault();
+            alert('Ошибка: Количество не может быть отрицательным.');
+            return;
+        }
+    });
+</script>
+{% endblock %}

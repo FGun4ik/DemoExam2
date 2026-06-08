@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}Заказы — МирИгрушек{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+    <h1 class="page-title" style="margin:0;">Список заказов</h1>
+    {% if current_user.can_manage_orders() %}
+        <a href="{{ url_for('order_add') }}" class="btn btn-primary">+ Добавить заказ</a>
+    {% endif %}
+</div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Артикулы</th>
+                <th>Клиент</th>
+                <th>Дата заказа</th>
+                <th>Дата выдачи</th>
+                <th>Пункт выдачи</th>
+                <th>Код</th>
+                <th>Статус</th>
+                {% if current_user.can_manage_orders() %}
+                <th>Действия</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in orders %}
+            <tr>
+                <td>{{ o.id }}</td>
+                <td style="max-width:200px; font-size:12px;">{{ o.article_list or '—' }}</td>
+                <td>{{ o.client_name or '—' }}</td>
+                <td>{{ o.order_date or '—' }}</td>
+                <td>{{ o.delivery_date or '—' }}</td>
+                <td style="font-size:12px;">{{ o.pickup_address or '—' }}</td>
+                <td>{{ o.order_code or '—' }}</td>
+                <td>
+                    <span class="status-badge status-{{ o.status }}">{{ o.status }}</span>
+                </td>
+                {% if current_user.can_manage_orders() %}
+                <td>
+                    <div class="actions-cell">
+                        <a href="{{ url_for('order_edit', order_id=o.id) }}"
+                           class="btn btn-secondary btn-sm">✏️</a>
+                        <button class="btn btn-danger btn-sm"
+                                onclick="confirmDelete('{{ url_for('order_delete', order_id=o.id) }}',
+                                         'Удалить заказ №{{ o.id }}? Это действие нельзя отменить.')">
+                            🗑
+                        </button>
+                    </div>
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="9" class="empty-state">Заказов пока нет</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

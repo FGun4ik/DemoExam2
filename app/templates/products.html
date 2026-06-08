@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+
+{% block title %}Список товаров — МирИгрушек{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+    <h1 class="page-title" style="margin:0;">Список товаров</h1>
+    {% if current_user.is_authenticated and current_user.can_manage_products() %}
+        <a href="{{ url_for('product_add') }}" class="btn btn-primary">+ Добавить товар</a>
+    {% endif %}
+</div>
+
+{% if can_filter %}
+<div class="filters-bar">
+    <div class="form-group">
+        <label>Поиск</label>
+        <input class="form-control" type="text" id="searchInput"
+               placeholder="Название, артикул, описание..."
+               value="{{ search }}">
+    </div>
+    <div class="form-group">
+        <label>Поставщик</label>
+        <select class="form-control" id="supplierSelect">
+            <option value="">Все поставщики</option>
+            {% for s in suppliers %}
+                <option value="{{ s.id }}" {% if supplier_id == s.id|string %}selected{% endif %}>
+                    {{ s.name }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Сортировка</label>
+        <select class="form-control" id="sortSelect">
+            <option value="">— не выбрана —</option>
+            <option value="price_asc"  {% if sort=='price'    and direction=='asc'  %}selected{% endif %}>Цена ↑</option>
+            <option value="price_desc" {% if sort=='price'    and direction=='desc' %}selected{% endif %}>Цена ↓</option>
+            <option value="quantity_asc"  {% if sort=='quantity' and direction=='asc'  %}selected{% endif %}>Кол-во ↑</option>
+            <option value="quantity_desc" {% if sort=='quantity' and direction=='desc' %}selected{% endif %}>Кол-во ↓</option>
+        </select>
+    </div>
+</div>
+{% endif %}
+
+<div class="table-wrapper">
+    <table id="productsTable">
+        <thead>
+            <tr>
+                <th>Фото</th>
+                <th>Артикул</th>
+                <th>Наименование</th>
+                <th>Категория</th>
+                <th>Производитель</th>
+                <th>Поставщик</th>
+                <th>Цена</th>
+                <th>Ед. изм.</th>
+                <th>Кол-во</th>
+                <th>Скидка</th>
+                <th>Описание</th>
+                {% if current_user.is_authenticated and current_user.can_manage_products() %}
+                <th>Действия</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody id="productsBody">
+            {% for p in products %}
+            {% set final_price = p.price * (1 - p.discount / 100) %}
+            <tr
+                {% if p.quantity == 0 %}
+                    class="out-of-stock"
+                {% elif p.discount > 17 %}
+                    class="discount-high"
+                {% endif %}
+                data-id="{{ p.id }}"
+            >
+                <td>
+                    {% if p.image %}
+                        {% if p.image.startswith('/') or p.image.startswith('http') %}
+                            <img class="product-img" src="{{ p.image }}" alt="Фото">
+                        {% else %}
+                            {# Сначала пробуем uploads, потом static/images #}
+                            <img class="product-img"
+                                 src="{{ url_for('uploaded_file', filename=p.image) }}"
+                                 onerror="this.src='{{ url_for('static', filename='images/' + p.image) }}'"
+                                 alt="Фото">
+                        {% endif %}
+                    {% else %}
+                        <img class="product-img"
+                             src="{{ url_for('static', filename='images/picture.png') }}"
+                             alt="Нет фото">
+                    {% endif %}
+                </td>
+                <td>{{ p.article }}</td>
+                <td>{{ p.name }}</td>
+                <td>{{ p.category or '—' }}</td>
+                <td>{{ p.manufacturer or '—' }}</td>
+                <td>{{ p.supplier or '—' }}</td>
+                <td>
+                    {% if p.discount > 0 %}
+                        <span class="price-original">{{ '%.2f'|format(p.price) }} ₽</span>
+                        <span class="price-final">{{ '%.2f'|format(final_price) }} ₽</span>
+                    {% else %}
+                        {{ '%.2f'|format(p.price) }} ₽
+                    {% endif %}
+                </td>
+                <td>{{ p.unit }}</td>
+                <td>{{ p.quantity }}</td>
+                <td>{{ p.discount }}%</td>
+                <td style="max-width:200px; white-space:pre-wrap; font-size:12px;">{{ p.description or '—' }}</td>
+                {% if current_user.is_authenticated and current_user.can_manage_products() %}
+                <td>
+                    <div class="actions-cell">
+                        <a href="{{ url_for('product_edit', product_id=p.id) }}"
+                           class="btn btn-secondary btn-sm">✏️</a>
+                        <button class="btn btn-danger btn-sm"
+                                onclick="confirmDelete('{{ url_for('product_delete', product_id=p.id) }}',
+                                         'Удалить товар «{{ p.name|replace("'","\'") }}»? Это действие нельзя отменить.')">
+                            🗑
+                        </button>
+                    </div>
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="12" class="empty-state">Товары не найдены</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if can_filter %}
+<script>
+
+const searchInput   = document.getElementById('searchInput');
+const supplierSel   = document.getElementById('supplierSelect');
+const sortSel       = document.getElementById('sortSelect');
+const productsBody  = document.getElementById('productsBody');
+
+let debounceTimer;
+
+function fetchProducts() {
+    const search     = searchInput ? searchInput.value : '';
+    const supplierId = supplierSel  ? supplierSel.value : '';
+    const sortVal    = sortSel      ? sortSel.value : '';
+
+    let sortField = '';
+    let direction = 'asc';
+    if (sortVal) {
+        const parts = sortVal.split('_');
+        direction   = parts.pop();
+        sortField   = parts.join('_');
+    }
+
+    const params = new URLSearchParams({
+        search,
+        supplier_id: supplierId,
+        sort: sortField,
+        direction
+    });
+
+    fetch(`/products/data?${params}`)
+        .then(r => r.json())
+        .then(data => renderTable(data))
+        .catch(() => {});
+}
+
+function renderTable(data) {
+    if (!data.length) {
+        productsBody.innerHTML = '<tr><td colspan="12" class="empty-state">Товары не найдены</td></tr>';
+        return;
+    }
+
+    const canManage = {{ 'true' if current_user.is_authenticated and current_user.can_manage_products() else 'false' }};
+
+    productsBody.innerHTML = data.map(p => {
+        const finalPrice = p.price * (1 - p.discount / 100);
+
+        let rowClass = '';
+        if (p.quantity === 0) rowClass = 'out-of-stock';
+        else if (p.discount > 17) rowClass = 'discount-high';
+
+        let imgHtml = p.image
+            ? `<img class="product-img"
+                    src="/uploads/${p.image}"
+                    onerror="this.src='/static/images/${p.image}'"
+                    alt="Фото">`
+            : `<img class="product-img" src="/static/images/picture.png" alt="Нет фото">`;
+
+        let priceHtml = p.discount > 0
+            ? `<span class="price-original">${p.price.toFixed(2)} ₽</span>
+               <span class="price-final">${finalPrice.toFixed(2)} ₽</span>`
+            : `${p.price.toFixed(2)} ₽`;
+
+        let actionsHtml = canManage
+            ? `<td><div class="actions-cell">
+                 <a href="/products/edit/${p.id}" class="btn btn-secondary btn-sm">✏️</a>
+                 <button class="btn btn-danger btn-sm"
+                   onclick="confirmDelete('/products/delete/${p.id}',
+                     'Удалить товар «${p.name.replace(/'/g,"\\'")}»? Это действие нельзя отменить.')">
+                   🗑
+                 </button>
+               </div></td>`
+            : '';
+
+        return `<tr class="${rowClass}">
+            <td>${imgHtml}</td>
+            <td>${p.article}</td>
+            <td>${p.name}</td>
+            <td>${p.category || '—'}</td>
+            <td>${p.manufacturer || '—'}</td>
+            <td>${p.supplier || '—'}</td>
+            <td>${priceHtml}</td>
+            <td>${p.unit}</td>
+            <td>${p.quantity}</td>
+            <td>${p.discount}%</td>
+            <td style="max-width:200px;white-space:pre-wrap;font-size:12px;">${p.description || '—'}</td>
+            ${actionsHtml}
+        </tr>`;
+    }).join('');
+}
+
+[searchInput, supplierSel, sortSel].forEach(el => {
+    if (!el) return;
+    el.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(fetchProducts, 300);
+    });
+    el.addEventListener('change', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(fetchProducts, 100);
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

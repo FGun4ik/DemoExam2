@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} — МирИгрушек{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+    <a href="{{ url_for('orders') }}" class="btn btn-secondary">← Назад</a>
+    <h1 class="page-title" style="margin:0;">{{ title }}</h1>
+</div>
+
+<div class="form-card">
+    <form method="POST">
+
+        <div class="form-group">
+            <label for="article_list">Артикул(ы) товаров</label>
+            <input class="form-control" type="text" id="article_list" name="article_list"
+                   value="{{ order.article_list if order else '' }}"
+                   placeholder="Например: PMEZMH, 2, BPV4MM, 1">
+            <small style="color:#888;">Формат: АРТИКУЛ, количество, АРТИКУЛ, количество</small>
+        </div>
+
+        <div class="form-row" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="form-group">
+                <label for="order_date">Дата заказа</label>
+                <input class="form-control" type="date" id="order_date" name="order_date"
+                       value="{{ order.order_date if order else '' }}">
+            </div>
+
+            <div class="form-group">
+                <label for="delivery_date">Дата выдачи</label>
+                <input class="form-control" type="date" id="delivery_date" name="delivery_date"
+                       value="{{ order.delivery_date if order else '' }}">
+            </div>
+        </div>
+
+        <div class="form-row" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="form-group">
+                <label for="pickup_point_id">Пункт выдачи</label>
+                <select class="form-control" id="pickup_point_id" name="pickup_point_id">
+                    <option value="">— выберите пункт выдачи —</option>
+                    {% for pp in pickup_points %}
+                        <option value="{{ pp.id }}"
+                            {% if order and order.pickup_point_id == pp.id %}selected{% endif %}>
+                            {{ pp.address }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="status">Статус заказа</label>
+                <select class="form-control" id="status" name="status">
+                    {% for s in statuses %}
+                        <option value="{{ s }}"
+                            {% if order and order.status == s %}selected{% endif %}>
+                            {{ s }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="form-group">
+                <label for="client_name">ФИО клиента</label>
+                <input class="form-control" type="text" id="client_name" name="client_name"
+                       value="{{ order.client_name if order else '' }}"
+                       placeholder="Иванов Иван Иванович">
+            </div>
+
+            <div class="form-group">
+                <label for="order_code">Код пункта самовывоза</label>
+                <input class="form-control" type="text" id="order_code" name="order_code"
+                       value="{{ order.order_code if order else '' }}"
+                       placeholder="Например: 901">
+            </div>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:8px;">
+            <button type="submit" class="btn btn-primary">
+                {% if order %}Сохранить{% else %}Добавить заказ{% endif %}
+            </button>
+            <a href="{{ url_for('orders') }}" class="btn btn-secondary">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
